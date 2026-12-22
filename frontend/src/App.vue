@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
 import axios from 'axios'
 
 // 默认连接课程约定的 8080；部署时可通过 VITE_API_BASE 指向实际后端地址。
@@ -10,8 +10,38 @@ const form = ref({ name: '', email: '' })
 const editingId = ref(null)
 const error = ref('')
 
+// 实验四：JWT 只保存在页面内存中，不写入 localStorage / sessionStorage / 源码。
+const token = ref('')
+const username = ref('')
+const password = ref('')
+
+api.interceptors.request.use(config => {
+  if (token.value) config.headers.Authorization = `Bearer ${token.value}`
+  return config
+})
+
 function reset() { editingId.value = null; form.value = { name: '', email: '' } }
 function showError(e) { error.value = `请求失败：${e.response?.status ?? '网络错误'}，请检查输入和服务状态` }
+
+async function login() {
+  try {
+    const response = await axios.post(`${API_BASE}/auth/login`,
+      { username: username.value, password: password.value })
+    token.value = response.data.token
+    password.value = ''
+    await load()
+  } catch (e) {
+    password.value = ''
+    showError(e)
+  }
+}
+
+function logout() {
+  token.value = ''
+  users.value = []
+  reset()
+  error.value = ''
+}
 
 async function load() {
   try {
@@ -48,14 +78,18 @@ async function remove(id) {
     showError(e)
   }
 }
-
-onMounted(load)
 </script>
 
 <template>
   <main>
     <h1>用户管理</h1>
     <p class="lead">在此维护用户信息</p>
+    <form v-if="!token" @submit.prevent="login">
+      <input v-model="username" autocomplete="username" placeholder="账号" required>
+      <input v-model="password" type="password" autocomplete="current-password" placeholder="密码" required>
+      <button type="submit">登录</button>
+    </form>
+    <button v-else type="button" @click="logout">退出登录</button>
     <p v-if="error" role="alert">{{ error }}</p>
     <form @submit.prevent="save">
       <label>姓名 <input v-model.trim="form.name" maxlength="50" required></label>
