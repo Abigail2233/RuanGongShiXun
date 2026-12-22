@@ -36,11 +36,39 @@ async function login() {
   }
 }
 
+// 实验五：学习搭子（检索增强问答）的页面状态
+const question = ref('')
+const answer = ref('')
+const sources = ref([])
+const asking = ref(false)
+
 function logout() {
   token.value = ''
   users.value = []
   reset()
   error.value = ''
+  question.value = ''
+  answer.value = ''
+  sources.value = []
+}
+
+async function askAI() {
+  if (!question.value.trim() || asking.value) return
+  asking.value = true
+  answer.value = ''
+  sources.value = []
+  error.value = ''
+  try {
+    const r = await axios.post(`${API_BASE}/ai/ask`,
+      { question: question.value },
+      { headers: { Authorization: `Bearer ${token.value}` } })
+    answer.value = r.data.answer
+    sources.value = r.data.sources
+  } catch (e) {
+    showError(e)
+  } finally {
+    asking.value = false
+  }
 }
 
 async function load() {
@@ -106,6 +134,16 @@ async function remove(id) {
         </tr>
       </tbody>
     </table>
+
+    <section v-if="token">
+      <h2>学习搭子</h2>
+      <form @submit.prevent="askAI">
+        <label>课程问题 <input v-model.trim="question" maxlength="500" required></label>
+        <button type="submit" :disabled="asking">{{ asking ? '正在回答' : '提问' }}</button>
+      </form>
+      <p v-if="answer" class="answer">{{ answer }}</p>
+      <p v-if="sources.length" class="sources">检索片段：{{ sources.join(', ') }}</p>
+    </section>
   </main>
 </template>
 
@@ -116,4 +154,7 @@ form { display: flex; flex-wrap: wrap; gap: .7rem; margin-bottom: 1rem; }
 table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid #ccc; padding: .5rem; text-align: left; }
 button { margin-right: .3rem; }
+section { margin-top: 2rem; padding-top: .5rem; border-top: 1px solid #ddd; }
+.answer { white-space: pre-wrap; line-height: 1.6; }
+.sources { color: #555; }
 </style>
